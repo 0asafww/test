@@ -2,6 +2,10 @@ name: Extract source
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'neon_coast 3.zip'
+      - '.github/workflows/extract-source.yml'
 
 permissions:
   contents: write
