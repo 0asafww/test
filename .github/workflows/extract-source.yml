@@ -1,0 +1,54 @@
+name: Extract source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Unzip archive
+        run: |
+          set -e
+          rm -rf /tmp/uz
+          mkdir -p /tmp/uz
+          unzip -q -o "neon_coast 3.zip" -d /tmp/uz
+          echo "----- archive layout (depth 2) -----"
+          find /tmp/uz -maxdepth 2 | sed 's|/tmp/uz|.|' | head -80
+
+          pkg=$(find /tmp/uz -name package.json | head -1)
+          echo "package.json found at: ${pkg:-<none>}"
+
+          rm -rf source
+          mkdir -p source
+          if [ -n "$pkg" ]; then
+            srcroot=$(dirname "$pkg")
+            cp -r "$srcroot"/. source/
+          else
+            cp -r /tmp/uz/. source/
+          fi
+
+          echo "----- source layout (depth 3) -----"
+          find source -maxdepth 3 -not -path '*/node_modules/*' | sort | head -300
+          echo "----- sizes -----"
+          du -sh source
+          find source -name node_modules -maxdepth 4 -type d
+
+      - name: Commit extracted source
+        run: |
+          git config user.name "neon-coast-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A source
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Extract project source from neon_coast 3.zip"
+            git push
+          fi
